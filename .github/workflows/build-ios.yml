@@ -1,36 +1,72 @@
-# This is a basic workflow to help you get started with Actions
+# Tự động biên dịch và đóng gói file .ipa cho iOS trên GitHub Actions (macOS).
+# Cách dùng: tab "Actions" -> "Build iOS IPA" -> "Run workflow". Xong tải IPA tại mục "Artifacts".
+name: Build iOS IPA
 
-name: CI
-
-# Controls when the workflow will run
 on:
-  # Triggers the workflow on push or pull request events but only for the "main" branch
-  push:
-    branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
-
-  # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
+  push:
+    branches: [ main, master ]
 
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:
-  # This workflow contains a single job called "build"
-  build:
-    # The type of runner that the job will run on
-    runs-on: ubuntu-latest
-
-    # Steps represent a sequence of tasks that will be executed as part of the job
+  build-ios:
+    runs-on: macos-15
+    timeout-minutes: 30
     steps:
-      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
       - uses: actions/checkout@v4
 
-      # Runs a single command using the runners shell
-      - name: Run a one-line script
-        run: echo Hello, world!
+      - name: Kiểm tra Xcode
+        run: xcodebuild -version
 
-      # Runs a set of commands using the runners shell
-      - name: Run a multi-line script
+      - name: Tìm dự án iOS (.swiftpm)
         run: |
-          echo Add other actions to build,
-          echo test, and deploy your project.
+          PKG=$(find . -maxdepth 4 -name "Package.swift" | head -n 1)
+          if [ -z "$PKG" ]; then
+            ZIP_FILE=$(ls -t *CameraScan*.zip *.zip 2>/dev/null | head -n 1 || true)
+            if [ -n "$ZIP_FILE" ]; then
+              echo "Tìm thấy file ZIP: $ZIP_FILE -> tự giải nén để build..."
+              mkdir -p _unzipped_ios
+              unzip -oq "$ZIP_FILE" -d _unzipped_ios
+              PKG=$(find _unzipped_ios -maxdepth 5 -name "Package.swift" | head -n 1)
+            fi
+          fi
+          if [ -z "$PKG" ]; then
+            echo "Không tìm thấy CameraScan.swiftpm/Package.swift hoặc file ZIP trong repo!"
+            exit 1
+          fi
+          DIR=$(dirname "$PKG")
+          echo "Thư mục iOS: $DIR"
+          echo "IOS_DIR=$DIR" >> "$GITHUB_ENV"
+
+      - name: Biên dịch ứng dụng iOS (Release, chưa ký)
+        run: |
+          cd "$IOS_DIR"
+          xcodebuild -list || true
+          xcodebuild \
+            -scheme CameraScan_NamQT \
+            -destination "generic/platform=iOS" \
+            -configuration Release \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Đóng gói thành file .ipa
+        run: |
+          APP_PATH=$(find "$RUNNER_TEMP/DerivedData/Build/Products" -maxdepth 4 -name "*.app" | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "Không tìm thấy file .app sau khi build!"
+            exit 1
+          fi
+          rm -rf "$RUNNER_TEMP/ipa_stage"
+          mkdir -p "$RUNNER_TEMP/ipa_stage/Payload"
+          cp -R "$APP_PATH" "$RUNNER_TEMP/ipa_stage/Payload/"
+          cd "$RUNNER_TEMP/ipa_stage"
+          zip -qr "$GITHUB_WORKSPACE/CameraScan_NamQT-1.0.ipa" Payload
+          ls -lh "$GITHUB_WORKSPACE/CameraScan_NamQT-1.0.ipa"
+
+      - name: Tải file .ipa lên Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: CameraScan_NamQT-1.0-IPA
+          path: CameraScan_NamQT-1.0.ipa
