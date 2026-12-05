@@ -52,10 +52,10 @@ jobs:
           gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
 
       - name: Đổi tên file APK
-        run: cp "$BUILD_DIR/app/build/outputs/apk/debug/app-debug.apk" CamScan_NamQT-1.2.apk
+        run: cp "$BUILD_DIR/app/build/outputs/apk/debug/app-debug.apk" CamScan_NamQT-1.4.apk
 
       - name: Tải APK lên Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Cam_NamQT-1.2-APK
-          path: Cam_NamQT-1.2.apk
+          name: Cam_NamQT-1.4-APK
+          path: Cam_NamQT-1.4.apk
