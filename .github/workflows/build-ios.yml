@@ -62,11 +62,11 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ipa_stage/Payload"
           cp -R "$APP_PATH" "$RUNNER_TEMP/ipa_stage/Payload/"
           cd "$RUNNER_TEMP/ipa_stage"
-          zip -qr "$GITHUB_WORKSPACE/CameraScan_NamQT-1.0.ipa" Payload
-          ls -lh "$GITHUB_WORKSPACE/CameraScan_NamQT-1.0.ipa"
+          zip -qr "$GITHUB_WORKSPACE/CameraScan_NamQT-1.2.ipa" Payload
+          ls -lh "$GITHUB_WORKSPACE/CameraScan_NamQT-1.2.ipa"
 
       - name: Tải file .ipa lên Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: CameraScan_NamQT-1.0-IPA
-          path: CameraScan_NamQT-1.0.ipa
+          name: CameraScan_NamQT-1.2-IPA
+          path: CameraScan_NamQT-1.2.ipa
